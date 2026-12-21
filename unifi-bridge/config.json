@@ -1,13 +1,14 @@
 {
   "slug": "unifi_bridge",
   "name": "Unifi Bridge",
-  "version": "1.0.54",
+  "version": "1.0.55",
   "url": "https://github.com/MichaelStephan/unifi-bridge",
   "stage": "stable",
   "description": "Bridge to Unifi API. Built by Michael Stephan",
   "arch": ["armhf", "armv7", "aarch64", "amd64", "i386"],
   "startup": "services",
   "boot": "auto",
+  "watchdog": "tcp://[HOST]:[PORT:8000]",
   "init":false,
   "ports": {
     "8000/tcp": 8000
