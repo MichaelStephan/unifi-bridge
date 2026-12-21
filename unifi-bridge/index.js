@@ -173,6 +173,14 @@ setInterval(() => {
 
 
 async function informListeners() {
+	try {
+		await informListenersOnce()
+	} catch (e) {
+		console.error(`Refresh failed: ${e.code || e.message}`)
+	}
+}
+
+async function informListenersOnce() {
 	firewall_rules = await unifi.getFirewallRules()
 	for (i in firewall_rules) {
 		const firewall_rule = firewall_rules[i]
@@ -205,9 +213,30 @@ async function informListeners() {
 	}
 }
 
+// Retry instead of exiting when the UniFi controller is briefly unreachable
+// at startup (e.g. ENETUNREACH); an exit leaves presence tracking dead.
+const LOGIN_RETRY_MAX_DELAY = 1000 * 60 * 5
+
+async function loginWithRetry() {
+	for (let delay = 5000; ; delay = Math.min(delay * 2, LOGIN_RETRY_MAX_DELAY)) {
+		try {
+			return await unifi.login(unifi_config.username, unifi_config.password)
+		} catch (e) {
+			console.error(`Unifi login failed (${e.code || e.message}), retrying in ${delay / 1000}s`)
+			await new Promise(resolve => setTimeout(resolve, delay))
+		}
+	}
+}
+
+// Keep the bridge alive on stray async errors (e.g. a failing API route).
+process.on('unhandledRejection', (reason) => {
+	console.error(`Unhandled rejection: ${reason && (reason.code || reason.message) || reason}`)
+})
+
 console.log(`Starting listener on port 8000`)
 webservice.listen(8000, async () => {
-	await unifi.login(unifi_config.username, unifi_config.password);
+	await loginWithRetry();
+	console.log('Unifi login successful');
 	console.log(`Unifi Bridge is running on port ${unifi_config.port}`);
 	
 	informListeners()
